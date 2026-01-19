@@ -57,13 +57,20 @@ export const AuthProvider = ({ children }) => {
         setIsAuthenticated(false);
     };
 
+    const updateUser = (userData) => {
+        setUser(userData);
+        // Optionally update local storage if you cache user data there
+        // localStorage.setItem('user_data', JSON.stringify(userData)); 
+    };
+
     const value = {
         user,
         isAuthenticated,
         isLoading,
         login,
         register,
-        logout
+        logout,
+        updateUser
     };
 
     return (

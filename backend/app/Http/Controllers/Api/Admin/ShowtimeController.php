@@ -43,8 +43,8 @@ class ShowtimeController extends Controller
         }
 
         $showtimes = $query->orderBy('show_date', 'desc')
-                          ->orderBy('show_time', 'desc')
-                          ->paginate(20);
+            ->orderBy('show_time', 'desc')
+            ->paginate(20);
 
         return response()->json([
             'success' => true,
@@ -59,15 +59,12 @@ class ShowtimeController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'movie_id' => 'required|exists:movies,id',
-            'theater_id' => 'required|exists:theaters,id',
-            'room_id' => 'required|exists:rooms,id',
+            'movie_id' => 'required|exists:movies,movie_id', // Changed id to movie_id
+            'theater_id' => 'required|exists:theaters,theater_id', // Changed id to theater_id
+            'room_id' => 'required|exists:rooms,room_id', // Changed id to room_id
             'show_date' => 'required|date',
             'show_time' => 'required|date_format:H:i',
             'base_price' => 'required|numeric|min:0',
-            'gold_price' => 'nullable|numeric|min:0',
-            'platinum_price' => 'nullable|numeric|min:0',
-            'box_price' => 'nullable|numeric|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -78,9 +75,9 @@ class ShowtimeController extends Controller
         }
 
         // Kiểm tra room có thuộc theater không
-        $room = Room::where('id', $request->room_id)
-                    ->where('theater_id', $request->theater_id)
-                    ->first();
+        $room = Room::where('room_id', $request->room_id)
+            ->where('theater_id', $request->theater_id)
+            ->first();
 
         if (!$room) {
             return response()->json([
@@ -90,37 +87,27 @@ class ShowtimeController extends Controller
         }
 
         // --- LOGIC KIỂM TRA TRÙNG LỊCH (CONFLICT CHECK) ---
-        
-        // 1. Lấy thông tin phim để biết thời lượng
         $movie = Movie::find($request->movie_id);
         if (!$movie) {
-             return response()->json(['success' => false, 'message' => 'Phim không tồn tại'], 404);
+            return response()->json(['success' => false, 'message' => 'Phim không tồn tại'], 404);
         }
 
-        $cleaningTime = 15; // Thời gian dọn dẹp giữa các suất : 15 phút
-
-        // 2. Tính thời gian Bắt đầu và Kết thúc của suất chiếu MỚI dự kiến
-        // Format: YYYY-MM-DD HH:mm:ss
+        $cleaningTime = 15;
         $newStart = Carbon::parse($request->show_date . ' ' . $request->show_time);
         $newEnd = $newStart->copy()->addMinutes($movie->duration + $cleaningTime);
 
-        // 3. Lấy tất cả suất chiếu CŨ trong cùng Phòng và cùng Ngày
+        // Check overlap
+        // We need to check against 'start_time' column since show_date/show_time are not columns
         $existingShowtimes = Showtime::with('movie')
             ->where('room_id', $request->room_id)
-            ->whereDate('show_date', $request->show_date)
+            ->whereRaw("DATE(start_time) = ?", [$request->show_date])
             ->get();
 
-        // 4. Duyệt qua từng suất cũ để so sánh
         foreach ($existingShowtimes as $existing) {
-            // Tính thời gian của suất cũ
-            // Dùng start_time có sẵn trong DB hoặc parse lại từ show_date/time cho chắc chắn
-            $existingStart = Carbon::parse($existing->show_date->format('Y-m-d') . ' ' . $existing->show_time);
-            
-            // Thời lượng phim cũ + dọn dẹp
+            $existingStart = Carbon::parse($existing->start_time);
             $duration = $existing->movie ? $existing->movie->duration : 0;
             $existingEnd = $existingStart->copy()->addMinutes($duration + $cleaningTime);
 
-            // Công thức kiểm tra giao nhau (Overlap): (StartA < EndB) && (EndA > StartB)
             if ($newStart->lt($existingEnd) && $newEnd->gt($existingStart)) {
                 return response()->json([
                     'success' => false,
@@ -128,21 +115,21 @@ class ShowtimeController extends Controller
                 ], 400);
             }
         }
-        // --- KẾT THÚC KIỂM TRA ---
 
         DB::beginTransaction();
         try {
-            $showtime = Showtime::create($request->all());
+            $data = $request->all();
+            $data['start_time'] = $newStart;
+            // Remove helper fields not in DB
+            unset($data['show_date']);
+            unset($data['show_time']);
+            unset($data['gold_price']);
+            unset($data['platinum_price']);
+            unset($data['box_price']);
 
-            // Tự động tạo seats cho showtime này dựa trên room
-            $roomSeats = Seat::where('room_id', $request->room_id)->get();
-            
-            foreach ($roomSeats as $seat) {
-                $showtime->seats()->create([
-                    'seat_id' => $seat->id,
-                    'is_available' => true,
-                ]);
-            }
+            $showtime = Showtime::create($data);
+
+            // No seat creation needed for dynamic booking system
 
             DB::commit();
 
@@ -194,7 +181,44 @@ class ShowtimeController extends Controller
             ], 422);
         }
 
-        $showtime->update($request->all());
+        $data = $request->all();
+
+        // Handle combined start_time if date or time is changed
+        if ($request->has('show_date') || $request->has('show_time')) {
+            $currentStartTime = Carbon::parse($showtime->start_time);
+            $newDate = $request->get('show_date', $currentStartTime->toDateString());
+            $newTime = $request->get('show_time', $currentStartTime->toTimeString());
+            $data['start_time'] = Carbon::parse($newDate . ' ' . $newTime);
+        }
+
+        // --- CONFLICT CHECK (Optional but recommended for update too) ---
+        if (isset($data['start_time']) || $request->has('room_id')) {
+            $checkStart = isset($data['start_time']) ? Carbon::parse($data['start_time']) : Carbon::parse($showtime->start_time);
+            $checkRoomId = $request->get('room_id', $showtime->room_id);
+            $movie = Movie::find($showtime->movie_id);
+            $cleaningTime = 15;
+            $checkEnd = $checkStart->copy()->addMinutes(($movie->duration ?? 120) + $cleaningTime);
+
+            $overlap = Showtime::where('room_id', $checkRoomId)
+                ->where('showtime_id', '!=', $id)
+                ->where(function ($query) use ($checkStart, $checkEnd) {
+                    $query->where('start_time', '<', $checkEnd)
+                        ->whereRaw('DATE_ADD(start_time, INTERVAL (SELECT duration FROM movies WHERE movies.movie_id = showtimes.movie_id) + 15 MINUTE) > ?', [$checkStart]);
+                })->exists();
+
+            if ($overlap) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Phòng chiếu bị trùng lịch với suất chiếu khác!'
+                ], 400);
+            }
+        }
+
+        // Remove helper fields
+        unset($data['show_date']);
+        unset($data['show_time']);
+
+        $showtime->update($data);
         $showtime->load(['movie', 'theater', 'room']);
 
         return response()->json([

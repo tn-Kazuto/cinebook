@@ -10,7 +10,8 @@ import { ChevronRight, Loader2, Calendar, Tag, TicketPercent } from 'lucide-reac
 import eventData from '../data/events.json';
 
 const Home = () => {
-    const [movies, setMovies] = useState([]);
+    const [nowShowing, setNowShowing] = useState([]);
+    const [comingSoon, setComingSoon] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const navigate = useNavigate();
@@ -19,10 +20,13 @@ const Home = () => {
         const fetchMovies = async () => {
             try {
                 setLoading(true);
-                const response = await movieService.getFeaturedMovies();
-                // Map the data if necessary. Adjusted based on standard Laravel resource structure
-                const movieData = response.data || response;
-                setMovies(Array.isArray(movieData) ? movieData : []);
+                const [nowShowingRes, comingSoonRes] = await Promise.all([
+                    movieService.getMovies({ status: 'now_showing', per_page: 10 }),
+                    movieService.getMovies({ status: 'coming_soon', per_page: 10 })
+                ]);
+
+                setNowShowing(nowShowingRes.data || []);
+                setComingSoon(comingSoonRes.data || []);
             } catch (err) {
                 console.error("Failed to fetch movies:", err);
                 setError("Could not load movies at this time.");
@@ -34,20 +38,36 @@ const Home = () => {
         fetchMovies();
     }, []);
 
+    const MovieGrid = ({ movies }) => (
+        <div className="movies-grid">
+            {movies.map(movie => (
+                <MovieCard
+                    key={movie.movie_id}
+                    movie={{
+                        id: movie.movie_id,
+                        title: movie.title,
+                        poster: movie.poster_url || movie.image,
+                        rating: parseFloat(movie.average_rating) || parseFloat(movie.rating) || 0,
+                        duration: `${movie.duration} min`,
+                        genre: Array.isArray(movie.genres) ? movie.genres.map(g => g.name).slice(0, 2).join(', ') : '',
+                        year: new Date(movie.release_date).getFullYear()
+                    }}
+                />
+            ))}
+        </div>
+    );
+
     return (
         <div className="home-page">
             <Navbar />
-
-            {/* Cinematic Banner */}
             <Banner />
 
-            {/* Movies Grid */}
+            {/* Now Showing Section */}
             <section className="movies-section container">
                 <div className="section-header">
                     <h2 className="section-title">Now Showing</h2>
-                    <a href="/movies" className="view-all">
-                        View All
-                        <ChevronRight size={18} />
+                    <a href="/movies?status=now_showing" className="view-all">
+                        View All <ChevronRight size={18} />
                     </a>
                 </div>
 
@@ -57,26 +77,28 @@ const Home = () => {
                         <p>Loading movies...</p>
                     </div>
                 ) : error ? (
-                    <div className="error-state">
-                        <p>{error}</p>
+                    <div className="error-state"><p>{error}</p></div>
+                ) : (
+                    <MovieGrid movies={nowShowing} />
+                )}
+            </section>
+
+            {/* Coming Soon Section */}
+            <section className="movies-section container">
+                <div className="section-header">
+                    <h2 className="section-title">Coming Soon</h2>
+                    <a href="/movies?status=coming_soon" className="view-all">
+                        View All <ChevronRight size={18} />
+                    </a>
+                </div>
+
+                {loading ? (
+                    <div className="loading-state">
+                        <Loader2 className="animate-spin" size={40} />
+                        <p>Loading movies...</p>
                     </div>
                 ) : (
-                    <div className="movies-grid">
-                        {movies.slice(0, 5).map(movie => (
-                            <MovieCard
-                                key={movie.movie_id}
-                                movie={{
-                                    id: movie.movie_id,
-                                    title: movie.title,
-                                    poster: movie.poster_url || movie.image,
-                                    rating: parseFloat(movie.rating) || 0,
-                                    duration: movie.duration,
-                                    genre: Array.isArray(movie.genres) ? movie.genres.map(g => g.name || g).slice(0, 2).join(', ') : (movie.genre || ''),
-                                    year: parseInt(movie.year) || new Date(movie.release_date).getFullYear() || new Date().getFullYear()
-                                }}
-                            />
-                        ))}
-                    </div>
+                    <MovieGrid movies={comingSoon} />
                 )}
             </section>
 

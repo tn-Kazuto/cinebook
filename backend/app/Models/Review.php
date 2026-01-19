@@ -17,14 +17,28 @@ class Review extends Model
         'is_verified_purchase',
         'rating',
         'comment',
-        'is_approved',
+        'status', // pending, approved, rejected
     ];
 
     protected $casts = [
         'rating' => 'integer',
         'is_verified_purchase' => 'boolean',
-        'is_approved' => 'boolean',
     ];
+
+    public function scopeApproved($query)
+    {
+        return $query->where('status', 'approved');
+    }
+
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
+
+    public function scopeRejected($query)
+    {
+        return $query->where('status', 'rejected');
+    }
 
     public function user()
     {

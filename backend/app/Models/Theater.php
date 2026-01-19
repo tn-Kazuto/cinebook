@@ -4,11 +4,26 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Theater extends Model
 {
     use HasFactory;
     protected $primaryKey = 'theater_id';
+
+    /**
+     * Boot method - Tự động tạo slug khi tạo rạp
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($theater) {
+            if (empty($theater->slug)) {
+                $theater->slug = Str::slug($theater->name);
+            }
+        });
+    }
 
     protected $fillable = [
         'name',

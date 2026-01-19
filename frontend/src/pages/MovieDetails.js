@@ -87,10 +87,15 @@ const MovieDetails = () => {
                         <div className="movie-badges">
                             <span className="badge-rating">
                                 <Star fill="#ffd700" color="#ffd700" size={16} />
-                                {movie.rating}
+                                {movie.average_rating || movie.rating || 0}
                             </span>
-                            {movie.genres && movie.genres.map(genre => (
-                                <span key={genre.genre_id || genre} className="badge-genre">{genre.name || genre}</span>
+                            {movie.age_rating && (
+                                <span className="badge-age" style={{ backgroundColor: '#e50914', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontSize: '12px', fontWeight: 'bold' }}>
+                                    {movie.age_rating}
+                                </span>
+                            )}
+                            {(movie.genres || []).map(genre => (
+                                <span key={genre.genre_id || genre.id || genre} className="badge-genre">{genre.name || genre}</span>
                             ))}
                         </div>
 
@@ -99,20 +104,20 @@ const MovieDetails = () => {
                         <div className="movie-meta-row">
                             <span className="meta-item">
                                 <Clock size={18} />
-                                {movie.duration}
+                                {movie.duration} min
                             </span>
                             <span className="meta-item">
                                 <Calendar size={18} />
-                                {movie.year || (movie.release_date ? new Date(movie.release_date).getFullYear() : '2025')}
+                                {movie.release_date ? new Date(movie.release_date).getFullYear() : (movie.year || new Date().getFullYear())}
                             </span>
                             <span className="meta-item">
                                 <Globe size={18} />
-                                {movie.language || 'English'}
+                                {(movie.languages || []).map(l => l.name).join(', ') || movie.language || 'English'}
                             </span>
                         </div>
 
                         <div className="movie-actions">
-                            <Link to={`/booking/movie/${movie.id}`} className="btn-book-tickets">Book Tickets Now</Link>
+                            <Link to={`/booking/movie/${movie.movie_id || movie.id}`} className="btn-book-tickets">Book Tickets Now</Link>
                             <button className="btn-save-later">Save to Watchlist</button>
                         </div>
                     </div>
@@ -169,7 +174,7 @@ const MovieDetails = () => {
                                         <div key={index} className="review-card">
                                             <div className="review-header">
                                                 <div className="reviewer-info">
-                                                    <span className="reviewer-name">{review.user_name}</span>
+                                                    <span className="reviewer-name">{review.user?.name || review.user_name || 'Anonymous User'}</span>
                                                     <div className="review-rating">
                                                         <Star fill="#ffd700" color="#ffd700" size={14} />
                                                         {review.rating}

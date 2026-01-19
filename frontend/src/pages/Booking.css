@@ -335,31 +335,32 @@
 }
 
 .seat.vip {
-    background: rgba(250, 204, 21, 0.05);
-    /* Very faint yellow tint */
-    border: 1.5px solid #facc15;
-    /* Bright Yellow */
+    background: rgba(250, 204, 21, 0.2);
+    /* Increased visibility */
+    border: 2px solid #facc15;
+    /* Thicker border */
     color: #facc15;
-    box-shadow: 0 0 5px rgba(250, 204, 21, 0.2);
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.3);
 }
 
 .seat.vip:hover {
-    background: rgba(250, 204, 21, 0.15);
-    box-shadow: 0 0 12px rgba(250, 204, 21, 0.4);
+    background: rgba(250, 204, 21, 0.3);
+    box-shadow: 0 0 15px rgba(250, 204, 21, 0.5);
 }
 
 .seat.couple {
     /* Standard size for individual couple seats */
-    background: rgba(236, 72, 153, 0.05);
-    border: 1.5px solid #ec4899;
-    /* Bright Pink */
+    background: rgba(236, 72, 153, 0.2);
+    /* Increased visibility */
+    border: 2px solid #ec4899;
+    /* Thicker border */
     color: #ec4899;
-    box-shadow: 0 0 5px rgba(236, 72, 153, 0.2);
+    box-shadow: 0 0 8px rgba(236, 72, 153, 0.3);
 }
 
 .seat.couple:hover {
-    background: rgba(236, 72, 153, 0.15);
-    box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+    background: rgba(236, 72, 153, 0.3);
+    box-shadow: 0 0 15px rgba(236, 72, 153, 0.5);
 }
 
 .seat.selected {

@@ -18,11 +18,11 @@ class ReviewController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Review::with(['user:id,name,email', 'movie:id,title']);
+        $query = Review::with(['user:id,name,email', 'movie:movie_id,title']); // Fix: movie uses movie_id
 
-        // Filter by approval status
-        if ($request->has('is_approved')) {
-            $query->where('is_approved', $request->is_approved);
+        // Filter by status
+        if ($request->has('status')) {
+            $query->where('status', $request->status);
         }
 
         // Filter by movie
@@ -32,9 +32,9 @@ class ReviewController extends Controller
 
         // Search by user name or email
         if ($request->has('search')) {
-            $query->whereHas('user', function($q) use ($request) {
+            $query->whereHas('user', function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('email', 'like', '%' . $request->search . '%');
+                    ->orWhere('email', 'like', '%' . $request->search . '%');
             });
         }
 
@@ -43,8 +43,9 @@ class ReviewController extends Controller
         // Statistics
         $stats = [
             'total' => Review::count(),
-            'approved' => Review::where('is_approved', true)->count(),
-            'pending' => Review::where('is_approved', false)->count(),
+            'approved' => Review::where('status', 'approved')->count(),
+            'pending' => Review::where('status', 'pending')->count(),
+            'rejected' => Review::where('status', 'rejected')->count(),
         ];
 
         return response()->json([
@@ -69,7 +70,7 @@ class ReviewController extends Controller
             ], 404);
         }
 
-        $review->update(['is_approved' => true]);
+        $review->update(['status' => 'approved']);
 
         return response()->json([
             'success' => true,
@@ -93,7 +94,7 @@ class ReviewController extends Controller
             ], 404);
         }
 
-        $review->update(['is_approved' => false]);
+        $review->update(['status' => 'rejected']);
 
         return response()->json([
             'success' => true,

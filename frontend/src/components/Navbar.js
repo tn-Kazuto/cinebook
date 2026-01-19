@@ -65,8 +65,8 @@ const Navbar = () => {
 
                     {isAuthenticated ? (
                         <div className="user-menu-container" style={{ position: 'relative' }}>
-                            <div 
-                                className="user-trigger" 
+                            <div
+                                className="user-trigger"
                                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                                 style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: 'white' }}
                             >
@@ -75,7 +75,7 @@ const Navbar = () => {
                                     {user?.name?.charAt(0).toUpperCase()}
                                 </div>
                             </div>
-                            
+
                             {isUserMenuOpen && (
                                 <div className="user-dropdown" style={{
                                     position: 'absolute',
@@ -91,7 +91,7 @@ const Navbar = () => {
                                 }}>
                                     <Link to="/user/profile" className="dropdown-item" style={{ display: 'block', padding: '10px 20px', color: '#fff', textDecoration: 'none', transition: 'background 0.2s' }} onClick={() => setIsUserMenuOpen(false)}>My Profile</Link>
                                     <Link to="/user/bookings" className="dropdown-item" style={{ display: 'block', padding: '10px 20px', color: '#fff', textDecoration: 'none', transition: 'background 0.2s' }} onClick={() => setIsUserMenuOpen(false)}>My Bookings</Link>
-                                    {user?.role === 'admin' && (
+                                    {(user?.role?.toLowerCase() === 'admin') && (
                                         <Link to="/admin/dashboard" className="dropdown-item" style={{ display: 'block', padding: '10px 20px', color: '#ffcc00', textDecoration: 'none', transition: 'background 0.2s' }} onClick={() => setIsUserMenuOpen(false)}>Admin Dashboard</Link>
                                     )}
                                     <div style={{ height: '1px', background: '#333', margin: '5px 0' }}></div>
@@ -125,12 +125,12 @@ const Navbar = () => {
                                 <Link to="/user/profile" onClick={() => setIsMobileMenuOpen(false)} style={{ color: '#e50914' }}>Hi, {user?.name}</Link>
                             </li>
                             <li><Link to="/user/bookings" onClick={() => setIsMobileMenuOpen(false)}>My Bookings</Link></li>
-                            {user?.role === 'admin' && (
+                            {(user?.role?.toLowerCase() === 'admin') && (
                                 <li><Link to="/admin/dashboard" onClick={() => setIsMobileMenuOpen(false)}>Admin Dashboard</Link></li>
                             )}
                             <li>
-                                <button 
-                                    onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} 
+                                <button
+                                    onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
                                     style={{ background: 'none', border: 'none', color: '#ff4d4d', fontSize: '1.2rem', padding: '1rem', width: '100%', textAlign: 'left', cursor: 'pointer' }}
                                 >
                                     Logout

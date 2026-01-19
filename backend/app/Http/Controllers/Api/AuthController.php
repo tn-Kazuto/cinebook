@@ -146,6 +146,8 @@ class AuthController extends Controller
             'name' => 'sometimes|string|max:255',
             'phone' => 'sometimes|string|max:15',
             'date_of_birth' => 'sometimes|date',
+            'preferred_language' => 'sometimes|string|max:10',
+            'preferred_city' => 'sometimes|string|max:100',
         ]);
 
         if ($validator->fails()) {
@@ -156,7 +158,7 @@ class AuthController extends Controller
         }
 
         $user = $request->user();
-        $user->update($request->only(['name', 'phone', 'date_of_birth']));
+        $user->update($request->only(['name', 'phone', 'date_of_birth', 'preferred_language', 'preferred_city']));
 
         return response()->json([
             'success' => true,

@@ -17,7 +17,18 @@ import Booking from './pages/Booking';
 import Payment from './pages/Payment';
 import BookingSuccess from './pages/BookingSuccess';
 import Profile from './pages/Profile';
+import AdminRoute from './components/AdminRoute';
 import PrivateRoute from './components/PrivateRoute';
+import AdminLayout from './components/Admin/AdminLayout';
+import AdminDashboard from './pages/Admin/AdminDashboard';
+import ManageMovies from './pages/Admin/ManageMovies';
+import ManageCinemas from './pages/Admin/ManageCinemas';
+import ManageRooms from './pages/Admin/ManageRooms';
+import ManageShowtimes from './pages/Admin/ManageShowtimes';
+import ManageOffers from './pages/Admin/ManageOffers';
+import ManageBookings from './pages/Admin/ManageBookings';
+import ManageUsers from './pages/Admin/ManageUsers';
+import ManageReviews from './pages/Admin/ManageReviews';
 
 function App() {
   return (
@@ -40,11 +51,26 @@ function App() {
             <Route path="/eticket/:bookingId" element={<BookingSuccess />} />
             <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
 
+            {/* Admin Routes */}
+            <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="movies" element={<ManageMovies />} />
+              <Route path="cinemas" element={<ManageCinemas />} />
+              <Route path="rooms" element={<ManageRooms />} />
+              <Route path="showtimes" element={<ManageShowtimes />} />
+              <Route path="offers" element={<ManageOffers />} />
+              <Route path="bookings" element={<ManageBookings />} />
+              <Route path="users" element={<ManageUsers />} />
+              <Route path="reviews" element={<ManageReviews />} />
+            </Route>
+
           </Routes>
         </div>
       </Router>
     </AuthProvider>
   );
 }
+
 
 export default App;

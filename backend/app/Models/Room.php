@@ -22,6 +22,8 @@ class Room extends Model
         'name',
         'total_seats',
         'screen_type',
+        'row_count',
+        'col_count',
     ];
 
     protected $casts = [

@@ -55,13 +55,13 @@ class MovieController extends Controller
             'duration' => 'required|integer|min:1',
             'release_date' => 'required|date',
             'status' => 'required|in:now_showing,coming_soon,ended',
-            'poster_url' => 'nullable|url',
-            'trailer_url' => 'nullable|url',
+            'poster_url' => 'nullable|string',
+            'trailer_url' => 'nullable|string',
             'rating' => 'nullable|numeric|min:0|max:10',
             'genre_ids' => 'nullable|array',
-            'genre_ids.*' => 'exists:genres,id',
+            'genre_ids.*' => 'exists:genres,genre_id',
             'language_ids' => 'nullable|array',
-            'language_ids.*' => 'exists:languages,id',
+            'language_ids.*' => 'exists:languages,language_id',
         ]);
 
         if ($validator->fails()) {
@@ -112,13 +112,13 @@ class MovieController extends Controller
             'duration' => 'sometimes|integer|min:1',
             'release_date' => 'sometimes|date',
             'status' => 'sometimes|in:now_showing,coming_soon,ended',
-            'poster_url' => 'nullable|url',
-            'trailer_url' => 'nullable|url',
+            'poster_url' => 'nullable|string',
+            'trailer_url' => 'nullable|string',
             'rating' => 'nullable|numeric|min:0|max:10',
             'genre_ids' => 'nullable|array',
-            'genre_ids.*' => 'exists:genres,id',
+            'genre_ids.*' => 'exists:genres,genre_id',
             'language_ids' => 'nullable|array',
-            'language_ids.*' => 'exists:languages,id',
+            'language_ids.*' => 'exists:languages,language_id',
         ]);
 
         if ($validator->fails()) {

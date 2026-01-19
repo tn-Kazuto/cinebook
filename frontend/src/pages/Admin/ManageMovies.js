@@ -1,66 +1,128 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import api from '../../services/api';
+import adminService from '../../services/adminService';
 import AdminHeader from '../../components/Admin/AdminHeader';
-import bannerData from '../../data/banner.json';
-import { Edit, Trash2, Plus, Search, Filter, X } from 'lucide-react';
+import { Edit, Trash2, Plus, Search, Filter, X, Eye, EyeOff } from 'lucide-react';
 
 const ManageMovies = () => {
     const [searchTerm, setSearchTerm] = useState('');
-    const [movies, setMovies] = useState(bannerData);
+    const [movies, setMovies] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const [editingMovie, setEditingMovie] = useState(null);
+    const [metadata, setMetadata] = useState({ genres: [], languages: [] });
 
-    const [formData, setFormData] = useState({
+    const initialFormState = {
         title: '',
-        rating: '',
         duration: '',
-        year: '',
-        age: '',
-        genres: '',
+        release_date: '',
+        age_rating: 'P',
+        status: 'coming_soon', // now_showing, coming_soon, ended
+        poster_url: '',
+        trailer_url: '',
         description: '',
-        bgImg: ''
-    });
+        genre_ids: [],
+        language_ids: []
+    };
+
+    const [formData, setFormData] = useState(initialFormState);
+
+    useEffect(() => {
+        fetchMovies();
+        fetchMetadata();
+    }, []);
+
+    const fetchMetadata = async () => {
+        try {
+            const res = await adminService.getMetadata();
+            if (res.data.success) {
+                setMetadata(res.data.data);
+            }
+        } catch (error) {
+            console.error("Error fetching metadata", error);
+        }
+    };
+
+    const fetchMovies = async () => {
+        try {
+            const response = await adminService.getList('movies');
+            if (response.data.success) {
+                setMovies(response.data.data.data || response.data.data);
+            }
+        } catch (error) {
+            console.error("Error fetching movies:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleAdd = () => {
         setEditingMovie(null);
-        setFormData({
-            title: '',
-            rating: '',
-            duration: '',
-            year: '',
-            age: '',
-            genres: '',
-            description: '',
-            bgImg: ''
-        });
+        setFormData(initialFormState);
         setShowModal(true);
     };
 
     const handleEdit = (movie) => {
         setEditingMovie(movie);
         setFormData({
-            ...movie,
-            genres: movie.genres ? movie.genres.join(', ') : '',
-            bgImg: movie.bgImg || movie.image || ''
+            title: movie.title,
+            duration: movie.duration,
+            release_date: movie.release_date ? movie.release_date.substring(0, 10) : '',
+            age_rating: movie.age_rating || 'P',
+            status: movie.status || 'coming_soon',
+            poster_url: movie.poster_url || '',
+            trailer_url: movie.trailer_url || '',
+            description: movie.description || '',
+            genre_ids: movie.genres ? movie.genres.map(g => g.genre_id) : [],
+            language_ids: movie.languages ? movie.languages.map(l => l.language_id) : []
         });
         setShowModal(true);
     };
 
-    const handleDelete = (id) => {
+    const handleDelete = async (id) => {
         if (window.confirm('Are you sure you want to delete this movie?')) {
-            setMovies(movies.filter(m => m.id !== id));
+            try {
+                await adminService.deleteResource('movies', id);
+                fetchMovies();
+            } catch (error) {
+                console.error("Error deleting movie:", error);
+                alert("Failed to delete movie");
+            }
         }
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const genresArray = formData.genres.split(',').map(g => g.trim()).filter(g => g);
-
-        if (editingMovie) {
-            setMovies(movies.map(m => m.id === editingMovie.id ? { ...formData, id: m.id, genres: genresArray } : m));
-        } else {
-            setMovies([...movies, { ...formData, id: movies.length + 1, genres: genresArray }]);
+    const handleStatusToggle = async (movie) => {
+        const newStatus = movie.status === 'now_showing' ? 'ended' : 'now_showing';
+        try {
+            await adminService.updateResource('movies', movie.movie_id, { ...movie, status: newStatus });
+            fetchMovies();
+        } catch (error) {
+            console.error("Error updating status:", error);
         }
-        setShowModal(false);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            if (editingMovie) {
+                await adminService.updateResource('movies', editingMovie.movie_id, formData);
+            } else {
+                await adminService.createResource('movies', formData);
+            }
+            fetchMovies();
+            setShowModal(false);
+        } catch (error) {
+            console.error("Error saving movie:", error);
+            const message = error.response?.data?.message || "Failed to save movie";
+            const errors = error.response?.data?.errors;
+
+            if (errors) {
+                const errorMessages = Object.values(errors).flat().join('\n');
+                alert(`${message}:\n${errorMessages}`);
+            } else {
+                alert(message);
+            }
+        }
     };
 
     return (
@@ -97,12 +159,6 @@ const ManageMovies = () => {
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <div style={{ display: 'flex', gap: '12px' }}>
-                            <button style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', cursor: 'pointer', color: 'var(--admin-text-main)' }}>
-                                <Filter size={18} />
-                                Filter
-                            </button>
-                        </div>
                     </div>
 
                     <div className="admin-table-container" style={{ border: 'none', borderRadius: '0' }}>
@@ -111,47 +167,45 @@ const ManageMovies = () => {
                                 <tr>
                                     <th style={{ width: '60px' }}>ID</th>
                                     <th>Title</th>
-                                    <th>Genre</th>
                                     <th>Duration</th>
-                                    <th>Rating</th>
-                                    <th>Release Status</th>
+                                    <th>Release Date</th>
+                                    <th>Status</th>
                                     <th style={{ textAlign: 'right' }}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {movies.filter(m => m.title.toLowerCase().includes(searchTerm.toLowerCase())).map((movie, index) => (
-                                    <tr key={movie.id}>
-                                        <td style={{ color: 'var(--admin-text-secondary)' }}>#{index + 1}</td>
+                                {loading ? (
+                                    <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>Loading...</td></tr>
+                                ) : movies.filter(m => m.title.toLowerCase().includes(searchTerm.toLowerCase())).map((movie, index) => (
+                                    <tr key={movie.movie_id}>
+                                        <td style={{ color: 'var(--admin-text-secondary)' }}>#{movie.movie_id}</td>
                                         <td>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                                                {movie.bgImg || movie.image ? (
+                                                {movie.poster_url ? (
                                                     <img
-                                                        src={movie.bgImg || movie.image}
+                                                        src={movie.poster_url}
                                                         alt={movie.title}
                                                         style={{ width: '40px', height: '60px', objectFit: 'cover', borderRadius: '4px' }}
                                                     />
                                                 ) : <div style={{ width: 40, height: 60, background: '#333', borderRadius: 4 }}></div>}
-                                                <span style={{ fontWeight: '500' }}>{movie.title}</span>
+                                                <div>
+                                                    <div style={{ fontWeight: '500' }}>{movie.title}</div>
+                                                    <div style={{ fontSize: '0.8rem', color: 'var(--admin-text-secondary)' }}>
+                                                        {movie.age_rating}
+                                                    </div>
+                                                </div>
                                             </div>
                                         </td>
+                                        <td>{movie.duration} mins</td>
+                                        <td>{movie.release_date}</td>
                                         <td>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                                {movie.genres && movie.genres.map((genre, idx) => (
-                                                    <span key={idx} style={{ padding: '2px 8px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', fontSize: '0.75rem', color: 'var(--admin-text-secondary)' }}>
-                                                        {genre}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </td>
-                                        <td>{movie.duration}</td>
-                                        <td>
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: '500', color: '#eab308' }}>
-                                                ★ {movie.rating || 'N/A'}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span className="status-badge status-active">
-                                                Active
+                                            <span
+                                                className={`status-badge ${movie.status === 'now_showing' ? 'status-active' : movie.status === 'coming_soon' ? 'status-inactive' : ''}`}
+                                                style={{ cursor: 'pointer' }}
+                                                onClick={() => handleStatusToggle(movie)}
+                                                title="Click to toggle status"
+                                            >
+                                                {movie.status === 'now_showing' ? 'Now Showing' : movie.status === 'coming_soon' ? 'Coming Soon' : 'Ended'}
                                             </span>
                                         </td>
                                         <td style={{ textAlign: 'right' }}>
@@ -159,7 +213,7 @@ const ManageMovies = () => {
                                                 <button className="action-btn edit" title="Edit" onClick={() => handleEdit(movie)}>
                                                     <Edit size={18} />
                                                 </button>
-                                                <button className="action-btn delete" title="Delete" onClick={() => handleDelete(movie.id)}>
+                                                <button className="action-btn delete" title="Delete" onClick={() => handleDelete(movie.movie_id)}>
                                                     <Trash2 size={18} />
                                                 </button>
                                             </div>
@@ -176,7 +230,7 @@ const ManageMovies = () => {
                     <div className="admin-modal-overlay" onClick={(e) => {
                         if (e.target === e.currentTarget) setShowModal(false);
                     }}>
-                        <div className="admin-modal">
+                        <div className="admin-modal" style={{ maxWidth: '700px' }}>
                             <div className="modal-header">
                                 <h3 className="modal-title">{editingMovie ? 'Edit Movie' : 'Add New Movie'}</h3>
                                 <button className="modal-close" onClick={() => setShowModal(false)}>
@@ -197,50 +251,72 @@ const ManageMovies = () => {
                                     </div>
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                         <div className="form-group">
-                                            <label className="form-label">Rating</label>
+                                            <label className="form-label">Duration (mins)</label>
                                             <input
-                                                type="text"
-                                                className="form-control"
-                                                value={formData.rating}
-                                                onChange={(e) => setFormData({ ...formData, rating: e.target.value })}
-                                                placeholder="e.g. 8.5"
-                                            />
-                                        </div>
-                                        <div className="form-group">
-                                            <label className="form-label">Duration</label>
-                                            <input
-                                                type="text"
+                                                type="number"
                                                 className="form-control"
                                                 value={formData.duration}
                                                 onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                                                placeholder="e.g. 2h 15m"
+                                                placeholder="e.g. 120"
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Release Date</label>
+                                            <input
+                                                type="date"
+                                                className="form-control"
+                                                value={formData.release_date}
+                                                onChange={(e) => setFormData({ ...formData, release_date: e.target.value })}
                                             />
                                         </div>
                                     </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                                        <div className="form-group">
+                                            <label className="form-label">Age Rating</label>
+                                            <select
+                                                className="form-control"
+                                                value={formData.age_rating}
+                                                onChange={(e) => setFormData({ ...formData, age_rating: e.target.value })}
+                                            >
+                                                <option value="P">P - General</option>
+                                                <option value="K">K - Under 13</option>
+                                                <option value="C13">C13 - 13+</option>
+                                                <option value="C16">C16 - 16+</option>
+                                                <option value="C18">C18 - 18+</option>
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Status</label>
+                                            <select
+                                                className="form-control"
+                                                value={formData.status}
+                                                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                            >
+                                                <option value="coming_soon">Coming Soon</option>
+                                                <option value="now_showing">Now Showing</option>
+                                                <option value="ended">Ended</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                     <div className="form-group">
-                                        <label className="form-label">Genres (comma separated)</label>
+                                        <label className="form-label">Poster URL</label>
                                         <input
                                             type="text"
                                             className="form-control"
-                                            value={formData.genres}
-                                            onChange={(e) => setFormData({ ...formData, genres: e.target.value })}
-                                            placeholder="Action, Drama, Sci-Fi"
+                                            value={formData.poster_url}
+                                            onChange={(e) => setFormData({ ...formData, poster_url: e.target.value })}
+                                            placeholder="https://..."
                                         />
                                     </div>
                                     <div className="form-group">
-                                        <label className="form-label">Image URL</label>
+                                        <label className="form-label">Trailer URL</label>
                                         <input
                                             type="text"
                                             className="form-control"
-                                            value={formData.bgImg}
-                                            onChange={(e) => setFormData({ ...formData, bgImg: e.target.value })}
-                                            placeholder="https://example.com/poster.jpg"
+                                            value={formData.trailer_url}
+                                            onChange={(e) => setFormData({ ...formData, trailer_url: e.target.value })}
+                                            placeholder="https://youtube.com/..."
                                         />
-                                        {formData.bgImg && (
-                                            <div style={{ marginTop: '10px' }}>
-                                                <img src={formData.bgImg} alt="Preview" style={{ height: '80px', borderRadius: '4px', objectFit: 'cover' }} onError={(e) => e.target.style.display = 'none'} />
-                                            </div>
-                                        )}
                                     </div>
                                     <div className="form-group">
                                         <label className="form-label">Description</label>
@@ -250,6 +326,70 @@ const ManageMovies = () => {
                                             value={formData.description}
                                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                         ></textarea>
+                                    </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                                        <div className="form-group">
+                                            <label className="form-label">Genres</label>
+                                            <div style={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                gap: '8px',
+                                                maxHeight: '120px',
+                                                overflowY: 'auto',
+                                                padding: '10px',
+                                                background: 'rgba(255,255,255,0.05)',
+                                                borderRadius: '8px',
+                                                border: '1px solid var(--admin-border)'
+                                            }}>
+                                                {metadata.genres.map(genre => (
+                                                    <label key={genre.genre_id} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer' }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={formData.genre_ids.includes(genre.genre_id)}
+                                                            onChange={(e) => {
+                                                                if (e.target.checked) {
+                                                                    setFormData({ ...formData, genre_ids: [...formData.genre_ids, genre.genre_id] });
+                                                                } else {
+                                                                    setFormData({ ...formData, genre_ids: formData.genre_ids.filter(id => id !== genre.genre_id) });
+                                                                }
+                                                            }}
+                                                        />
+                                                        {genre.name}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Languages</label>
+                                            <div style={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                gap: '8px',
+                                                maxHeight: '120px',
+                                                overflowY: 'auto',
+                                                padding: '10px',
+                                                background: 'rgba(255,255,255,0.05)',
+                                                borderRadius: '8px',
+                                                border: '1px solid var(--admin-border)'
+                                            }}>
+                                                {metadata.languages.map(lang => (
+                                                    <label key={lang.language_id} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer' }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={formData.language_ids.includes(lang.language_id)}
+                                                            onChange={(e) => {
+                                                                if (e.target.checked) {
+                                                                    setFormData({ ...formData, language_ids: [...formData.language_ids, lang.language_id] });
+                                                                } else {
+                                                                    setFormData({ ...formData, language_ids: formData.language_ids.filter(id => id !== lang.language_id) });
+                                                                }
+                                                            }}
+                                                        />
+                                                        {lang.name}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="modal-footer">

@@ -26,6 +26,8 @@ class User extends Authenticatable
         'phone',
         'date_of_birth',
         'role',
+        'preferred_language', // New field
+        'preferred_city',     // New field
         'provider',        // google, facebook
         'provider_id',     // ID từ provider
         'avatar',          // URL avatar
@@ -54,7 +56,7 @@ class User extends Authenticatable
     /**
      * Relationships
      */
-    
+
     // Một user có nhiều bookings
     public function bookings()
     {
@@ -88,7 +90,7 @@ class User extends Authenticatable
     /**
      * Helper Methods
      */
-    
+
     // Kiểm tra user có phải admin không
     public function isAdmin(): bool
     {

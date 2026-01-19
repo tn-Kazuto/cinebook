@@ -95,7 +95,10 @@ const Payment = () => {
 
         setProcessing(true);
         try {
-            const result = await bookingService.processPayment(bookingId, { payment_method: paymentMethod });
+            const result = await bookingService.processPayment(bookingId, {
+                payment_method: paymentMethod,
+                voucher_code: discount > 0 ? voucherCode : null
+            });
             if (result.success) {
                 navigate(`/eticket/${bookingId}`);
             } else {

@@ -19,10 +19,18 @@ const Movies = () => {
         city: '',
         rating: '',
         date: '',
+        status: '',
         sort_by: 'release_date'
     });
     const [showMobileFilters, setShowMobileFilters] = useState(false);
     const location = useLocation();
+
+    const statusOptions = [
+        { label: 'All Status', value: '' },
+        { label: 'Now Showing', value: 'now_showing' },
+        { label: 'Coming Soon', value: 'coming_soon' },
+        { label: 'Ended', value: 'ended' }
+    ];
 
     const genreOptions = [
         { label: 'All Genres', value: '' },
@@ -51,7 +59,7 @@ const Movies = () => {
 
     const sortOptions = [
         { label: 'Newest', value: 'release_date' },
-        { label: 'Rating', value: 'rating' },
+        { label: 'Rating', value: 'reviews_avg_rating' },
         { label: 'Title', value: 'title' }
     ];
 
@@ -62,6 +70,8 @@ const Movies = () => {
             if (query) {
                 response = await movieService.searchMovies(query);
             } else if (Object.values(filters).some(v => v !== '')) {
+                // If sorting is default and no other filters, use getMovies?
+                // Actually filterMovies endpoint handles all these params well.
                 response = await movieService.filterMovies(filters);
             } else {
                 response = await movieService.getMovies();
@@ -81,8 +91,20 @@ const Movies = () => {
     useEffect(() => {
         const params = new URLSearchParams(location.search);
         const q = params.get('q') || '';
+        const status = params.get('status') || '';
+
         setSearchQuery(q);
-        fetchMovies(q, activeFilters);
+
+        const initialFilters = {
+            ...activeFilters,
+            status: status
+        };
+
+        // Only update if actually different to prevent infinite loops, 
+        // though with dependency array [location.search] it should be fine.
+        setActiveFilters(prev => ({ ...prev, status: status }));
+
+        fetchMovies(q, initialFilters);
     }, [location.search, fetchMovies]);
 
     const handleSearchSubmit = (e) => {
@@ -102,7 +124,9 @@ const Movies = () => {
             language: '',
             city: '',
             rating: '',
-            date: ''
+            date: '',
+            status: '',
+            sort_by: 'release_date'
         };
         setActiveFilters(resetFilters);
         setSearchQuery('');
@@ -131,6 +155,35 @@ const Movies = () => {
                         </div>
                         <button className="btn-clear" onClick={clearFilters}>Clear All</button>
                     </div>
+
+                    <div className="filter-date-group">
+                        <label className="text-sm font-medium text-gray-400 mb-2 block">Date</label>
+                        <input
+                            type="date"
+                            className="w-full bg-[#1a1d2e] border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-[#e50914] transition-colors"
+                            value={activeFilters.date}
+                            onChange={(e) => handleFilterChange('date', e.target.value)}
+                        />
+                    </div>
+
+                    <CustomDropdown
+                        label="City"
+                        options={[
+                            { label: 'All Cities', value: '' },
+                            { label: 'Hanoi', value: 'Hanoi' },
+                            { label: 'Ho Chi Minh City', value: 'Ho Chi Minh' },
+                            { label: 'Da Nang', value: 'Da Nang' }
+                        ]}
+                        value={activeFilters.city}
+                        onChange={(val) => handleFilterChange('city', val)}
+                    />
+
+                    <CustomDropdown
+                        label="Status"
+                        options={statusOptions}
+                        value={activeFilters.status}
+                        onChange={(val) => handleFilterChange('status', val)}
+                    />
 
                     <CustomDropdown
                         label="Genre"
@@ -225,7 +278,28 @@ const Movies = () => {
                             </button>
                         </div>
                         <div className="mobile-filter-body">
-                            {/* Replicate filter sections here or extract into component */}
+                            <div className="filter-date-group mb-4">
+                                <label className="text-sm font-medium text-gray-400 mb-2 block">Date</label>
+                                <input
+                                    type="date"
+                                    className="w-full bg-[#1a1d2e] border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-[#e50914] transition-colors"
+                                    value={activeFilters.date}
+                                    onChange={(e) => handleFilterChange('date', e.target.value)}
+                                />
+                            </div>
+
+                            <CustomDropdown
+                                label="City"
+                                options={[
+                                    { label: 'All Cities', value: '' },
+                                    { label: 'Hanoi', value: 'Hanoi' },
+                                    { label: 'Ho Chi Minh City', value: 'Ho Chi Minh' },
+                                    { label: 'Da Nang', value: 'Da Nang' }
+                                ]}
+                                value={activeFilters.city}
+                                onChange={(val) => handleFilterChange('city', val)}
+                            />
+
                             <CustomDropdown
                                 label="Genre"
                                 options={genreOptions}

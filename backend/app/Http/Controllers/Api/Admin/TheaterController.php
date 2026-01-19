@@ -20,7 +20,7 @@ class TheaterController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Theater::with(['city']);
+        $query = Theater::with(['city'])->withCount('rooms');
 
         // Filter by city
         if ($request->has('city_id')) {
@@ -48,9 +48,8 @@ class TheaterController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'city_id' => 'required|exists:cities,id',
+            'city_id' => 'required|exists:cities,city_id',
             'address' => 'required|string',
-            'total_rooms' => 'required|integer|min:1',
         ]);
 
         if ($validator->fails()) {
@@ -87,9 +86,8 @@ class TheaterController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:255',
-            'city_id' => 'sometimes|exists:cities,id',
+            'city_id' => 'sometimes|exists:cities,city_id',
             'address' => 'sometimes|string',
-            'total_rooms' => 'sometimes|integer|min:1',
         ]);
 
         if ($validator->fails()) {

@@ -155,12 +155,28 @@ class BookingController extends Controller
         try {
             DB::beginTransaction();
 
+            // 1. Validate voucher if provided
+            $discount = 0;
+            $voucherCode = $request->input('voucher_code');
+            if ($voucherCode) {
+                $code = \App\Models\Offer::where('code', $voucherCode)->where('is_active', true)->first();
+                if ($code) {
+                    if ($code->discount_type === 'percentage') {
+                        $discount = $booking->total_price * ($code->discount_value / 100);
+                    } else {
+                        $discount = $code->discount_value;
+                    }
+                }
+            }
+
             // 1. Tạo transaction
+            $finalAmount = max(0, $booking->total_price - $discount);
+
             $transaction = Transaction::create([
                 'booking_id' => $booking->booking_id,
                 'user_id' => $booking->user_id,
                 'transaction_code' => $this->generateTransactionCode(),
-                'amount' => $booking->total_price,
+                'amount' => $finalAmount,
                 'payment_method' => $request->payment_method,
                 'status' => 'success', // Dummy payment - luôn thành công
                 'paid_at' => now(),

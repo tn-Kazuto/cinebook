@@ -49,7 +49,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
-    
+
     // Social Login
     Route::get('/google', [AuthController::class, 'redirectToGoogle']);
     Route::get('/google/callback', [AuthController::class, 'handleGoogleCallback']);
@@ -129,7 +129,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // REVIEWS ROUTES
     // ============================================
     Route::post('/movies/{id}/reviews', [ReviewController::class, 'store']); // POST /api/movies/{id}/reviews
-    
+
     // ============================================
     // NOTIFICATIONS ROUTES
     // ============================================
@@ -138,7 +138,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{id}/read', [NotificationController::class, 'markAsRead']); // POST /api/notifications/{id}/read
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead']); // POST /api/notifications/read-all
     });
-    
+
     // Logout removed from here to be handled manually
 });
 
@@ -146,16 +146,19 @@ Route::middleware('auth:sanctum')->group(function () {
 // ADMIN ROUTES (Cần authentication + admin role)
 // ============================================
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
-    
+
     // CRUD Theaters
     Route::apiResource('theaters', \App\Http\Controllers\Api\Admin\TheaterController::class);
-    
+
+    // CRUD Rooms
+    Route::apiResource('rooms', \App\Http\Controllers\Api\Admin\RoomController::class);
+
     // CRUD Movies
     Route::apiResource('movies', \App\Http\Controllers\Api\Admin\MovieController::class);
-    
+
     // CRUD Showtimes
     Route::apiResource('showtimes', \App\Http\Controllers\Api\Admin\ShowtimeController::class);
-    
+
     // Review Moderation
     Route::prefix('reviews')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\Admin\ReviewController::class, 'index']);
@@ -163,4 +166,21 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::put('/{id}/reject', [\App\Http\Controllers\Api\Admin\ReviewController::class, 'reject']);
         Route::delete('/{id}', [\App\Http\Controllers\Api\Admin\ReviewController::class, 'destroy']);
     });
+
+    // Dashboard Stats
+    Route::get('/dashboard/stats', [\App\Http\Controllers\Api\Admin\DashboardController::class, 'stats']);
+    Route::get('/dashboard/recent-bookings', [\App\Http\Controllers\Api\Admin\DashboardController::class, 'recentBookings']);
+    Route::get('/dashboard/export', [\App\Http\Controllers\Api\Admin\DashboardController::class, 'export']);
+
+    // User Management
+    Route::apiResource('users', \App\Http\Controllers\Api\Admin\UserController::class)->only(['index', 'show']);
+
+    // Promotion Management
+    Route::apiResource('promotions', \App\Http\Controllers\Api\Admin\PromotionController::class);
+
+    // Metadata for forms
+    Route::get('/metadata', [\App\Http\Controllers\Api\Admin\MetadataController::class, 'index']);
+
+    // Booking Management
+    Route::apiResource('bookings', \App\Http\Controllers\Api\Admin\BookingController::class)->only(['index', 'show', 'update']);
 });

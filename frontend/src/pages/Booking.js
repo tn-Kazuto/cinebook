@@ -148,37 +148,41 @@ const Booking = () => {
     const handleSeatClick = (seat) => {
         if (seat.status === 'booked' || seat.status === 'locked') return;
 
-        // COUPLE SEAT LOGIC (Row H)
-        if (seat.row === 'H') {
+        // COUPLE SEAT LOGIC (Generic check on type)
+        const seatType = (seat.type || '').toLowerCase();
+        if (seatType === 'couple') {
             const seatNum = parseInt(seat.number);
             // Pairs: (1,2), (3,4), (5,6), (7,8), (9,10)
             const partnerNum = seatNum % 2 !== 0 ? seatNum + 1 : seatNum - 1;
 
             // Find partner seat in the full 'seats' list
-            const partnerSeat = seats.find(s => s.row === 'H' && parseInt(s.number) === partnerNum);
+            const partnerSeat = seats.find(s => s.row === seat.row && parseInt(s.number) === partnerNum);
 
-            if (!partnerSeat) return; // Should not happen if data is correct
-
-            // Check if partner is available
-            if (partnerSeat.status === 'booked' || partnerSeat.status === 'locked') {
-                alert("Cannot select this seat because its partner is unavailable.");
-                return;
-            }
-
-            const isSelected = selectedSeats.some(s => s.seat_id === seat.seat_id);
-
-            if (isSelected) {
-                // Deselect both
-                setSelectedSeats(prev => prev.filter(s => s.seat_id !== seat.seat_id && s.seat_id !== partnerSeat.seat_id));
+            if (!partnerSeat) {
+                // Fallback if partner not found (e.g. single seat at end of row, unlikely for couple)
+                // Treat as standard seat
             } else {
-                // Select both
-                if (selectedSeats.length + 2 > 8) {
-                    alert("You can only select up to 8 seats.");
+                // Check if partner is available
+                if (partnerSeat.status === 'booked' || partnerSeat.status === 'locked') {
+                    alert("Cannot select this seat because its partner is unavailable.");
                     return;
                 }
-                setSelectedSeats(prev => [...prev, seat, partnerSeat]);
+
+                const isSelected = selectedSeats.some(s => s.seat_id === seat.seat_id);
+
+                if (isSelected) {
+                    // Deselect both
+                    setSelectedSeats(prev => prev.filter(s => s.seat_id !== seat.seat_id && s.seat_id !== partnerSeat.seat_id));
+                } else {
+                    // Select both
+                    if (selectedSeats.length + 2 > 8) {
+                        alert("You can only select up to 8 seats.");
+                        return;
+                    }
+                    setSelectedSeats(prev => [...prev, seat, partnerSeat]);
+                }
+                return;
             }
-            return;
         }
 
         // STANDARD SEAT LOGIC
@@ -373,7 +377,7 @@ const Booking = () => {
                                                 onClick={() => handleSeatClick(seat)}
                                                 title={`${seat.row}${seat.number} - ${typeName} - ${parseInt(seat.extra_price || 0) + parseFloat(selectedShowtime.base_price)} VND`}
                                                 style={{
-                                                    marginRight: (seat.row === 'H' && seat.number % 2 === 0 && seat.number !== 10) ? '20px' : '0'
+                                                    marginRight: (type.toLowerCase() === 'couple' && seat.number % 2 === 0 && seat.number !== 10) ? '20px' : '0'
                                                 }}
                                             >
                                                 {/* Optional: Show seat number only on hover or selection */}
